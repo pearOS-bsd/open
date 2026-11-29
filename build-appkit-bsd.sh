@@ -10,9 +10,19 @@ R="$W/sdk/ravyn"; ST="$W/sdk/stubs"; S="$P/AppKit/decompiled/src"; mkdir -p "$OU
 rm -rf "$R" "$ST"; mkdir -p "$R/Foundation" "$R/CoreGraphics" "$ST/CoreText" "$ST/CoreImage" "$ST/CoreServices"
 cp -R "$P/Foundation/upstream/ravynos-Foundation/Headers/Foundation"/* "$R/Foundation/"; cp "$P/CoreGraphics/upstream/ravynos-CoreGraphics"/*.h "$R/CoreGraphics/"
 python3 "$P/dyld/tools/sdk/patch-foundation-headers.py" "$R" >/dev/null
+# ravynOS' CoreGraphics headers say `typedef float CGFloat` and spell `float` in the drawing prototypes; Apple's CGFloat is a double on 64 bits, and every call into the Mac's CoreGraphics (CGRect, CGContext*) and
+# every NSRect of Foundation needs it (with float the frames came out as NaN and CGBitmapContextCreate crashed); the same patch as apps/controlcenter-cocoa/build-bsd.sh
+grep -rl "typedef float CGFloat;" "$R" | while read f; do sed -i.bak "s/typedef float CGFloat;/typedef double CGFloat;/" "$f"; rm -f "$f.bak"; done
+python3 - "$R/CoreGraphics" <<'PY'
+import re, sys, glob
+for f in glob.glob(sys.argv[1] + "/*.h"):
+    s = open(f, errors="replace").read()
+    t = "\n".join(l if re.search(r"typedef (float|double) CGFloat;", l) else re.sub(r"\bfloat\b", "CGFloat", l) for l in s.split("\n"))
+    if t != s: open(f, "w").write(t)
+PY
 cp "$P/dyld/tools/sdk/stubs/CoreText/CoreText.h" "$ST/CoreText/"; cp "$P/dyld/tools/sdk/stubs/CoreImage.h" "$ST/CoreImage/CoreImage.h"; for h in CoreServices/CoreServices.h objc_size_alignment.h; do echo "/* stub */" > "$ST/$h"; done
 T="--target=x86_64-apple-macosx14.0 -DXNU_PLATFORM_MacOSX -nostdinc -isystem $RES -isystem $I"
-OBJC="$T -x objective-c -fobjc-runtime=macosx-14.0 -fobjc-arc -isystem $R -isystem $ST -Wno-everything -O1 -I$S -I$P/CoreUI -I$P/WindowServer/include -I$P/SkyLight/include"
+OBJC="$T -x objective-c -fobjc-runtime=macosx-14.0 -fobjc-arc -isystem $R -isystem $ST -Wno-everything -Werror=implicit-function-declaration -Werror=int-conversion -include $H/bsd-decls.h -O1 -I$S -I$P/CoreUI -I$P/WindowServer/include -I$P/SkyLight/include"
 ok=0; bad=0; : > "$OUT/compile-failed.txt"
 for f in "$S"/*.m; do b=$(basename "$f" .m); [ "$b" = NSSliderAccessoryBehavior ] && continue
 	grep -qx "$b" "$H/uifoundation-classes.txt" 2>/dev/null && continue
