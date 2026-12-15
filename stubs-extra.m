@@ -12,5 +12,4 @@ void open_stub_8(void) __asm__("_NSAccessibilityRoleDescriptionForUIElement"); v
 void open_stub_10(void) __asm__("_NSAccessibilityUnignoredChildren"); void open_stub_10(void) { OpenStubLog("NSAccessibilityUnignoredChildren"); }
 void open_stub_11(void) __asm__("_NSAccessibilityUnignoredDescendant"); void open_stub_11(void) { OpenStubLog("NSAccessibilityUnignoredDescendant"); }
 void open_stub_12(void) __asm__("_NSFrameRect"); void open_stub_12(void) { OpenStubLog("NSFrameRect"); }
-void open_stub_13(void) __asm__("_NSImageHintSymbolScale"); void open_stub_13(void) { OpenStubLog("NSImageHintSymbolScale"); }
 void open_stub_18(void) __asm__("_NSShowSystemInfoPanel"); void open_stub_18(void) { OpenStubLog("NSShowSystemInfoPanel"); }
