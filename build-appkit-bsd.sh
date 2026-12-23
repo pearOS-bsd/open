@@ -33,7 +33,7 @@ for f in car bvg bitmap lzfse/lzfse_decode lzfse/lzfse_decode_base lzfse/lzfse_f
 for c in client compositor_sw region ipc evrec buffer; do cc $T -std=c99 -D_DEFAULT_SOURCE -DWS_DARWIN_ON_BSD -Wno-everything -O1 -I"$P/WindowServer/include" -I"$P/SkyLight/include" -c "$P/WindowServer/src/$c.c" -o "$OUT/o/ws_$c.o" 2>/dev/null || echo "FAILED ws $c"; done
 for x in "$P/AppKit/decompiled/test/stubs.m" "$H/stubs-extra.m"; do [ -f "$x" ] && { cc $OBJC -c "$x" -o "$OUT/o/$(basename "$x" .m).o" 2>/dev/null || echo "FAILED $x"; }; done
 for fw in Foundation CoreFoundation CoreGraphics UIFoundation; do mkdir -p "$OUT/fw/$fw.framework"; cp "$H/stubs-tbd/$fw.tbd" "$OUT/fw/$fw.framework/"; done
-$LD -arch x86_64 -platform_version macos 12.0 14.0 -dylib -install_name /open/AppKit -undefined dynamic_lookup -F"$OUT/fw" -L"$P/darwinator/tests/macho-toolchain" -L"$P/darwinator/tests/macho-toolchain/objc" -lSystem -lobjc \
+$LD -arch x86_64 -platform_version macos 12.0 14.0 -dylib -install_name "${INSTALL_NAME:-/open/AppKit}" -undefined dynamic_lookup -F"$OUT/fw" -L"$P/darwinator/tests/macho-toolchain" -L"$P/darwinator/tests/macho-toolchain/objc" -lSystem -lobjc \
 	-reexport_framework Foundation -framework CoreFoundation -framework CoreGraphics -reexport_framework UIFoundation -o "$OUT/AppKit" "$OUT"/o/*.o
 file "$OUT/AppKit" | cut -c1-120; ls -la "$OUT/AppKit" | awk '{print $5, "bytes"}'
 # /open/Cocoa: the umbrella of our AppKit (apps that link Cocoa get ours + Foundation)
