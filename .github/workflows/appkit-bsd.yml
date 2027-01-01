@@ -1,0 +1,67 @@
+name: appkit-bsd
+# /open/AppKit built on FreeBSD (build-appkit-bsd.sh, what the ISO build runs) with pearOS' UIFoundation and with the Mac's; every file must compile, and every function the
+# libraries leave to the system must be one macOS exports: they are linked with -undefined dynamic_lookup, so a wrong name is a call to address 0 at run time.
+on:
+  push:
+    paths: ['build-appkit-bsd.sh', 'bsd-*.h', 'stubs*', 'tools/**', '.github/workflows/appkit-bsd.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: open }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/AppKit, path: AppKit }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/UIFoundation, path: UIFoundation }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/WindowServer, path: WindowServer }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/SkyLight, path: SkyLight }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreUI, path: CoreUI }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/Foundation, path: Foundation }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreGraphics, path: CoreGraphics }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/dyld, path: dyld }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/darwinator, path: darwinator }
+      - name: Build on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.5"
+          usesh: true
+          # WORK must be a real directory of its own: the action's /root/work leads to the checkout
+          run: |
+            pkg install -y git python3 perl5 llvm21
+            sh dyld/tools/sdk/build-open-sdk.sh /root/oss "$PWD" "$PWD/out" > own.log 2>&1 || { tail -40 own.log; exit 1; }
+            grep -v 'ld64.lld: warning' own.log | tail -20
+            grep -q "UIFoundation: pearOS'" own.log && grep -q 'compiled, 0 failed' own.log && ! grep -q '^FAILED' own.log
+            UIFOUNDATION=mac SDK_WORK=/root/oss sh open/build-appkit-bsd.sh "$PWD/outmac" > mac.log 2>&1 || { tail -40 mac.log; exit 1; }
+            grep -q 'compiled, 0 failed' mac.log && ! grep -q '^FAILED' mac.log
+            /usr/local/llvm21/bin/llvm-nm -u out/UIFoundation out/AppKit outmac/AppKit | awk 'NF { print $NF }' | grep -v -e OBJC_ -e '^__objc' -e '^_objc' -e dyld_stub -e ':$' | sort -u > symbols.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appkit-bsd
+          path: |
+            out/AppKit
+            out/UIFoundation
+            symbols.txt
+  symbols:
+    needs: build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: appkit-bsd, path: built }
+      - name: Every imported function exists on macOS
+        run: |
+          clang -o check-symbols tools/check-symbols.c
+          test -s built/symbols.txt
+          ./check-symbols < built/symbols.txt > missing.txt
+          cat missing.txt
+          test ! -s missing.txt
