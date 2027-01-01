@@ -7,6 +7,8 @@ The new paths have to fit in the old load commands (they are shorter than /Syste
 import os, struct, sys
 DROP = (b'libswiftCoreImage.dylib', b'libswiftMetal.dylib', b'libswiftQuartzCore.dylib', b'libswiftSpatial.dylib', b'/RecapPerformanceTesting')
 APPKIT = (b'/AppKit.framework/Versions/A/AppKit', b'/AppKit.framework/Versions/C/AppKit', b'/AppKit.framework/AppKit', b'/Cocoa.framework/Versions/A/Cocoa')
+UIF = b'/UIFoundation.framework/Versions/A/UIFoundation'
+OWN_UIF = os.environ.get('OPEN_UIFOUNDATION', '/open/UIFoundation')      # ours, where it is installed
 
 def thin(d):
     """the x86_64 slice of a universal binary (fat magic is big endian), or the file itself when it is thin x86_64; None when it is no Mach-O we can run"""
@@ -36,6 +38,7 @@ def patch(d, log=False):
             name = bytes(d[off + no: off + size]).split(b'\0')[0]
             new = None
             if any(name.endswith(x) for x in DROP): new = b'/open/stub-' + name.split(b'/')[-1].replace(b'.dylib', b'')
+            elif name.endswith(UIF) and os.path.exists(OWN_UIF): new = OWN_UIF.encode()
             elif name.endswith(APPKIT): new = b'/open/Cocoa' if name.endswith(b'/Cocoa') else b'/open/AppKit'
             if new:
                 assert len(new) + 1 <= size - no, 'path too long for %r' % name

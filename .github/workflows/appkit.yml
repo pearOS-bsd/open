@@ -1,0 +1,39 @@
+name: appkit
+# /open/AppKit builds against our UIFoundation and against the one of the cache
+on:
+  push:
+    paths: ['build-appkit.sh', 'deploy.sh', '.github/workflows/appkit.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: open }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/AppKit, path: appkit }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/UIFoundation, path: uifoundation }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/WindowServer, path: ws }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/SkyLight, path: sky }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreUI, path: coreui }
+      - name: The tree deploy.sh assembles
+        run: |
+          mkdir -p include src
+          cp -R ws/include/. include/
+          cp -R sky/include/. include/
+          for f in client compositor_sw region ipc evrec buffer; do cp ws/src/$f.c src/; done
+      - name: Our UIFoundation
+        run: |
+          sh open/build-appkit.sh "$PWD/own" 2>&1 | tee own.log
+          ! grep -E '^FAILED|error:|^ld:' own.log
+          test -f own/AppKit && test -f own/UIFoundation
+          otool -L own/AppKit | grep /open/UIFoundation
+      - name: The one of the cache
+        run: |
+          UIFOUNDATION_DIR=none sh open/build-appkit.sh "$PWD/cache" 2>&1 | tee cache.log
+          ! grep -E '^FAILED|error:|^ld:' cache.log
+          test -f cache/AppKit
